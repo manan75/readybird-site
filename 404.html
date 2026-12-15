@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Readybird</title>
+<script>
+  // The web app lives under /readybird-site/app/ and handles its own pages; send any app
+  // sub-page (for example after a reload) back to its start.
+  if (location.pathname.indexOf('/readybird-site/app/') === 0) location.replace('/readybird-site/app/');
+</script>
+<link rel="stylesheet" href="/readybird-site/style.css">
+</head>
+<body>
+<main style="max-width:520px;margin:15vh auto;padding:0 20px;font-family:system-ui,sans-serif">
+<h1>Page not found</h1>
+<p><a href="/readybird-site/">Readybird</a></p>
+</main>
+</body>
+</html>
