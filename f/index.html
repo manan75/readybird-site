@@ -75,11 +75,22 @@
   .chip input:focus-visible + span { outline: 3px solid var(--pen); outline-offset: 2px; }
   .big { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .big .chip span { min-height: 56px; }
-  .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
-  .days .chip span { min-height: 64px; padding: 4px; }
-  .days .chip b { font-family: var(--fd); font-size: 20px; line-height: 1; }
-  .days .chip i { font-style: normal; font-size: 12px; color: var(--muted); }
-  .days .chip input:checked + span i { color: #D8D0BE; }
+  .cal { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 6px 8px 8px; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; }
+  .cal-head b { font-family: var(--fd); font-weight: 800; font-size: 19px; }
+  .cal-head b span { color: var(--muted); font-weight: 700; }
+  .cal-nav { width: 44px; height: 44px; border: 0; background: none; border-radius: 50%; cursor: pointer; font-size: 26px; line-height: 1; }
+  .cal-nav:hover:not([disabled]) { background: var(--track); }
+  .cal-nav[disabled] { opacity: .25; cursor: default; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-grid .wd { font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 0 0 4px; }
+  .cal-day { width: 44px; height: 44px; margin: 1px auto; border: 0; background: none; border-radius: 50%; font-family: var(--fd); font-weight: 700; font-size: 17px; cursor: pointer; padding: 0; }
+  .cal-day:hover:not([disabled]) { background: var(--track); }
+  .cal-day.today { box-shadow: inset 0 0 0 2px var(--sunrise); background: var(--sunrise-soft); }
+  .cal-day[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
+  .cal-day[disabled] { color: #C9C2B2; cursor: default; background: none; box-shadow: none; }
+  .cal-picked { font-weight: 700; font-size: 16px; }
+  .q.invalid .cal { border-color: var(--red); }
   .diet .chip input:checked + span { background: var(--pen); border-color: var(--pen); }
   .allergy-yes input:checked + span { background: var(--red) !important; border-color: var(--red) !important; }
   .reveal { display: grid; gap: 8px; padding: 12px; background: var(--card); border: 1px dashed var(--line); border-radius: 12px; }
@@ -175,9 +186,9 @@
       <div class="q" data-q="date" role="group" aria-labelledby="date-l">
         <span class="from-seller" data-pre hidden></span>
         <span class="qlabel" id="date-l">When do you need it?</span>
-        <div class="days" data-days></div>
-        <div class="chips"><label class="chip"><input type="radio" name="date" value="other"><span>Another date</span></label></div>
-        <input type="date" name="date_other" aria-label="Pick another date" data-date-other hidden>
+        <input type="hidden" name="date" data-date>
+        <div class="cal" data-cal></div>
+        <p class="cal-picked" data-cal-picked aria-live="polite" hidden></p>
       </div>
 
       <div class="q" data-q="time" role="group" aria-labelledby="tod-l">
@@ -377,6 +388,35 @@
   /* ---------- dates ---------- */
   function addDays(iso, n) { var p = iso.split("-").map(Number); var d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)); return d.toISOString().slice(0, 10); }
   function fmtDate(iso) { var p = iso.split("-").map(Number); var d = new Date(Date.UTC(p[0], p[1] - 1, p[2])); return WEEK[d.getUTCDay()] + ", " + d.getUTCDate() + " " + MON[d.getUTCMonth()]; }
+  /* ---------- calendar (today to a year ahead, in the seller's time zone) ---------- */
+  var MONTH_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var calMonth = null; // "YYYY-MM" on show
+  function shiftMonth(ym, n) {
+    var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1 + n;
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    return y + "-" + String(m + 1).padStart(2, "0");
+  }
+  function renderCal(focusSel) {
+    var val = $("[data-date]").value, min = F.today, max = addDays(F.today, 365);
+    if (!calMonth) calMonth = (val || F.today).slice(0, 7);
+    var y = Number(calMonth.slice(0, 4)), m = Number(calMonth.slice(5, 7)), first = calMonth + "-01";
+    var lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var h = '<div class="cal-head"><button type="button" class="cal-nav" data-cal-move="-1" aria-label="Previous month"' + (calMonth <= min.slice(0, 7) ? " disabled" : "") + ">&#8249;</button>" +
+      "<b>" + MONTH_LONG[m - 1] + " <span>" + y + "</span></b>" +
+      '<button type="button" class="cal-nav" data-cal-move="1" aria-label="Next month"' + (calMonth >= max.slice(0, 7) ? " disabled" : "") + ">&#8250;</button></div>" +
+      '<div class="cal-grid">' + ["M", "T", "W", "T", "F", "S", "S"].map(function (w) { return '<span class="wd" aria-hidden="true">' + w + "</span>"; }).join("");
+    for (var i = 0; i < lead; i++) h += "<span></span>";
+    for (var d = 1; d <= count; d++) {
+      var iso = addDays(first, d - 1), off = iso < min || iso > max;
+      h += '<button type="button" class="cal-day' + (iso === F.today ? " today" : "") + '" data-day="' + iso + '" aria-pressed="' + (iso === val) +
+        '" aria-label="' + (iso === F.today ? "Today, " : "") + fmtDate(iso) + '"' + (off ? " disabled" : "") + ">" + d + "</button>";
+    }
+    $("[data-cal]").innerHTML = h + "</div>";
+    var picked = $("[data-cal-picked]");
+    picked.hidden = !val;
+    picked.textContent = val ? (val === F.today ? "Today, " : val === addDays(F.today, 1) ? "Tomorrow, " : "") + fmtDate(val) : "";
+    if (focusSel) { var f = $(focusSel, $("[data-cal]")); if (f && !f.disabled) f.focus(); }
+  }
   function fmtTime(hhmm) { var h = Number(hhmm.slice(0, 2)), m = hhmm.slice(3, 5); return (h % 12 || 12) + (m === "00" ? "" : ":" + m) + (h < 12 ? " am" : " pm"); }
   function money(minor) {
     var cur = F.currency || "INR", loc = "en-" + (F.country || "IN");
@@ -408,15 +448,6 @@
     $$("[data-ph]").forEach(function (el) { el.placeholder = L[el.getAttribute("data-ph")] || ""; });
     $("[data-agree-text]").textContent = "I've checked these details. " + name + " will make my order exactly as written here.";
 
-    // Dates: today and the next 13 days, in the seller's time zone.
-    var days = $("[data-days]");
-    for (var i = 0; i < 14; i++) {
-      var iso = addDays(F.today, i), p = iso.split("-").map(Number), wd = new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay();
-      days.insertAdjacentHTML("beforeend", '<label class="chip"><input type="radio" name="date" value="' + iso + '"><span><i>' +
-        (i === 0 ? "Today" : i === 1 ? "Tomorrow" : WEEK[wd]) + "</i><b>" + p[2] + "</b><i>" + MON[p[1] - 1] + "</i></span></label>");
-    }
-    $("[data-date-other]").min = F.today;
-    $("[data-date-other]").max = addDays(F.today, 365);
 
     // Sizes as taps where the business has common ones.
     if (L.sizes) {
@@ -443,7 +474,10 @@
 
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    // Answers saved by the older page kept a far date as "other" + date_other.
+    if (saved && saved.v && saved.v.date === "other") saved.v.date = saved.v.date_other || "";
     fill(saved ? saved.v : fromPrefill(pre));
+    renderCal();
     $$("[data-pre]").forEach(function (el) {
       var q = el.parentNode.getAttribute("data-q");
       var on = { name: !!pre.name, phone: !!pre.phone_e164, date: !!pre.date, item: !!pre.item, variant: !!pre.variant, size: !!pre.size, message: !!pre.message }[q];
@@ -464,11 +498,7 @@
       var cc = CALLING[F.country];
       v.phone = cc && pre.phone_e164.indexOf(cc) === 0 ? pre.phone_e164.slice(cc.length) : pre.phone_e164;
     }
-    if (pre.date) {
-      var inStrip = pre.date >= F.today && pre.date <= addDays(F.today, 13);
-      v.date = inStrip ? pre.date : "other";
-      if (!inStrip) v.date_other = pre.date;
-    }
+    if (pre.date && pre.date >= F.today) v.date = pre.date;
     v.item = pre.item || L.itemDefault || "";
     if (pre.variant) v.variant = pre.variant;
     if (pre.size) {
@@ -505,7 +535,6 @@
     var v = values();
     $("[data-address]").hidden = v.fulfilment !== "delivery";
     $("[data-allergy]").hidden = v.allergy !== "yes";
-    $("[data-date-other]").hidden = v.date !== "other";
     if (L.sizes) $("[data-size-text]").hidden = v.size !== "other";
     var msg = v.message || "";
     $("[data-count]").textContent = msg.length + " / 60";
@@ -542,7 +571,7 @@
     }
     return x.replace(/\D/g, "").length >= 7;
   }
-  function chosenDate(v) { return v.date === "other" ? v.date_other : v.date; }
+  function chosenDate(v) { return v.date; }
   function problems(n) {
     var v = values(), p = [], flags = F.flags || [];
     if (n === 1) {
@@ -744,10 +773,19 @@
     sync(); save();
     var q = e.target.closest(".q, .agree");
     if (q && q.classList.contains("invalid")) { q.classList.remove("invalid"); var er = $(".err-inline", q); if (er) er.remove(); }
-    if (e.target.name === "date" && e.target.value === "other") $("[data-date-other]").focus();
     if (e.target.name === "fulfilment" && e.target.value === "delivery") $("#address").focus();
     if (e.target.name === "allergy" && e.target.value === "yes") $("#allergy_detail").focus();
     if (e.target.name === "size" && e.target.value === "other") $("[data-size-text]").focus();
+  });
+  $("[data-cal]").addEventListener("click", function (e) {
+    var mv = e.target.closest("[data-cal-move]");
+    if (mv) { var n = Number(mv.getAttribute("data-cal-move")); calMonth = shiftMonth(calMonth, n); renderCal('[data-cal-move="' + n + '"]'); return; }
+    var day = e.target.closest("[data-day]");
+    if (!day || day.disabled) return;
+    var inp = $("[data-date]");
+    inp.value = day.getAttribute("data-day");
+    renderCal('[data-day="' + inp.value + '"]');
+    inp.dispatchEvent(new Event("change", { bubbles: true }));
   });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
