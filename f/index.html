@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order form · Readybird</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#FFC83D">
+<!--
+  Customer order form (docs/readybird-mvp.md, "Customer order-form link"; design from
+  product/customer-order-form.md and its prototype). The seller sends /f/?t=<token> by WhatsApp.
+  The customer fills it in, with no app and no login; it arrives in the app under
+  "Needs your check". Talks only to the public form-get and form-submit Edge Functions.
+-->
+<style>
+  /* Fonts served from this site (Latin subset, SIL OFL: fonts/*-OFL.txt), not Google Fonts,
+     so opening the form sends the customer's IP address to no one but GitHub Pages. */
+  @font-face { font-family: "Anek Latin"; font-weight: 700; font-display: swap; src: url("fonts/anek-latin-700.woff") format("woff"); }
+  @font-face { font-family: "Anek Latin"; font-weight: 800; font-display: swap; src: url("fonts/anek-latin-800.woff") format("woff"); }
+  @font-face { font-family: "Mukta"; font-weight: 400; font-display: swap; src: url("fonts/mukta-400.woff") format("woff"); }
+  @font-face { font-family: "Mukta"; font-weight: 600; font-display: swap; src: url("fonts/mukta-600.woff") format("woff"); }
+  @font-face { font-family: "Mukta"; font-weight: 700; font-display: swap; src: url("fonts/mukta-700.woff") format("woff"); }
+  :root {
+    --sunrise: #FFC83D; --sunrise-deep: #E0A517; --sunrise-soft: #FFF3CF;
+    --ink: #1C1A15; --ink-soft: #3A362D; --muted: #5B564C; --paper: #FAF6EC; --card: #fff; --line: #E8E2D4; --track: #F0EADB;
+    --pen: #2340B0; --red: #C8321F; --green: #1B7A47;
+    --fd: "Anek Latin", "Arial Narrow", system-ui, sans-serif; --fb: "Mukta", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--fb); font-size: 17px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  button, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  h1, h2 { font-family: var(--fd); font-weight: 800; letter-spacing: -0.015em; line-height: 1.1; margin: 0; }
+  p { margin: 0; }
+  main { max-width: 520px; margin: 0 auto; min-height: 100vh; background: var(--paper); }
+
+  .shop { background: var(--sunrise); padding: 18px 18px 16px; border-bottom: 2px solid var(--ink); }
+  .shop-row { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #fff; border: 2px solid var(--ink); display: grid; place-items: center; font-family: var(--fd); font-weight: 800; }
+  .shop h1 { font-size: 22px; }
+  .shop .sub { font-size: 14px; color: #4A4433; }
+  .hello { margin-top: 12px; font-size: 16px; }
+  .progress { display: flex; gap: 6px; margin-top: 14px; }
+  .progress span { flex: 1; height: 6px; border-radius: 6px; background: rgba(28,26,21,.18); }
+  .progress span.on { background: var(--ink); }
+  .step-label { font-size: 13.5px; font-weight: 700; margin-top: 6px; color: #4A4433; }
+
+  form { padding: 18px; }
+  .step { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 22px; }
+  .step > legend { font-family: var(--fd); font-weight: 800; font-size: 24px; padding: 0; margin-bottom: -4px; }
+  .q { display: grid; gap: 8px; }
+  .q > label, .q > .qlabel { font-weight: 700; font-size: 16.5px; }
+  .opt { font-weight: 400; color: var(--muted); }
+  .help { font-size: 14px; color: var(--muted); margin-top: -4px; }
+  .q.prefilled { border-left: 4px solid var(--sunrise-deep); padding-left: 12px; margin-left: -16px; }
+  .from-seller { font-size: 12.5px; font-weight: 700; color: #7A5A00; background: var(--sunrise-soft); border-radius: 99px; padding: 1px 9px; width: fit-content; }
+  input[type=text], input[type=tel], input[type=date], input[type=time], input[type=number], textarea {
+    width: 100%; min-height: 50px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font-size: 17px;
+  }
+  textarea { min-height: 76px; resize: vertical; line-height: 1.4; }
+  input:focus, textarea:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--sunrise); }
+  .phone-wrap { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+  .cc { display: grid; place-items: center; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--track); font-weight: 600; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { position: relative; }
+  .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .chip span { display: grid; place-items: center; text-align: center; min-height: 46px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font-weight: 600; line-height: 1.2; }
+  .chip small { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+  .chip input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .chip input:checked + span small { color: #D8D0BE; }
+  .chip input:focus-visible + span { outline: 3px solid var(--pen); outline-offset: 2px; }
+  .big { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .big .chip span { min-height: 56px; }
+  .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+  .days .chip span { min-height: 64px; padding: 4px; }
+  .days .chip b { font-family: var(--fd); font-size: 20px; line-height: 1; }
+  .days .chip i { font-style: normal; font-size: 12px; color: var(--muted); }
+  .days .chip input:checked + span i { color: #D8D0BE; }
+  .diet .chip input:checked + span { background: var(--pen); border-color: var(--pen); }
+  .allergy-yes input:checked + span { background: var(--red) !important; border-color: var(--red) !important; }
+  .reveal { display: grid; gap: 8px; padding: 12px; background: var(--card); border: 1px dashed var(--line); border-radius: 12px; }
+  .msg-preview { font-size: 14.5px; color: var(--muted); }
+  .msg-preview b { color: var(--ink); font-family: var(--fd); font-size: 17px; }
+  .count { font-size: 13px; color: var(--muted); text-align: right; margin-top: -4px; }
+  .photos { display: flex; gap: 8px; flex-wrap: wrap; }
+  .photos .ph { width: 76px; height: 76px; border-radius: 12px; border: 1.5px solid var(--line); overflow: hidden; position: relative; background: var(--track); }
+  .photos .ph img { width: 100%; height: 100%; object-fit: cover; }
+  .photos .ph button { position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(28,26,21,.75); color: #fff; cursor: pointer; line-height: 1; }
+  .add-photo { width: 76px; height: 76px; border-radius: 12px; border: 1.5px dashed var(--muted); display: grid; place-items: center; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; position: relative; }
+  .add-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  .err { color: var(--red); font-weight: 600; font-size: 14.5px; }
+  .q.invalid input[type=text], .q.invalid input[type=tel], .q.invalid textarea { border-color: var(--red); }
+  .q.invalid .chip span { border-color: #E9B4AA; }
+  .agree.invalid { border-color: var(--red); }
+
+  .nav { display: grid; grid-template-columns: auto 1fr; gap: 10px; margin-top: 26px; }
+  .btn { min-height: 54px; border-radius: 12px; border: 2px solid var(--ink); font-weight: 700; font-size: 17px; cursor: pointer; padding: 0 18px; }
+  .btn-ink { background: var(--ink); color: #fff; }
+  .btn-line { background: transparent; }
+  .btn-sun { background: var(--sunrise); color: var(--ink); display: grid; place-items: center; text-decoration: none; }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .nav .btn-ink:only-child { grid-column: 1 / -1; }
+  .saved-note { font-size: 13px; color: var(--muted); text-align: center; margin-top: 10px; }
+
+  .review { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 0; }
+  .review div { display: grid; grid-template-columns: 104px 1fr auto; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: start; }
+  .review div:first-child { border-top: 0; }
+  .review dt { color: var(--muted); font-size: 14px; }
+  .review dd { margin: 0; font-weight: 600; font-size: 15.5px; overflow-wrap: anywhere; }
+  .review button { border: 0; background: none; color: var(--pen); font-weight: 600; font-size: 14px; cursor: pointer; padding: 0; }
+  .tag { display: inline-block; font-size: 12.5px; font-weight: 700; border-radius: 99px; padding: 0 8px; }
+  .tag-diet { color: var(--pen); border: 1.5px solid var(--pen); }
+  .tag-red { background: #FBE6E2; color: var(--red); }
+  .money { background: var(--sunrise-soft); border: 1px solid #F3DC9B; border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; font-weight: 700; }
+  .terms { font-size: 14px; color: var(--ink-soft); white-space: pre-wrap; }
+  .agree { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; background: var(--card); border: 2px solid var(--ink); border-radius: 14px; padding: 12px 14px; cursor: pointer; font-weight: 600; }
+  .agree input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--ink); }
+
+  .state { padding: 36px 18px; text-align: center; display: grid; gap: 12px; }
+  .state h2 { font-size: 26px; }
+  .state .meta { color: var(--muted); }
+  .tick { width: 64px; height: 64px; border-radius: 50%; background: #E3F2E9; color: var(--green); display: grid; place-items: center; margin: 0 auto 4px; }
+  .copy { font-family: var(--fb); margin: 0; text-align: left; white-space: pre-wrap; background: #DCF5C9; border-radius: 12px; padding: 12px 14px; font-size: 14.5px; line-height: 1.45; }
+  .made { text-align: center; font-size: 13.5px; color: var(--muted); padding: 4px 0 24px; }
+  .made b { font-family: var(--fd); color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="shop">
+    <div class="shop-row">
+      <div class="avatar" aria-hidden="true" data-avatar>·</div>
+      <div>
+        <h1 data-shop>Order form</h1>
+        <p class="sub" data-sub></p>
+      </div>
+    </div>
+    <p class="hello" data-hello hidden></p>
+    <div class="progress" aria-hidden="true" data-progress hidden><span></span><span></span><span></span></div>
+    <p class="step-label" data-step-label aria-live="polite"></p>
+  </header>
+
+  <section class="state" data-loading><p class="meta">Opening the form…</p></section>
+
+  <section class="state" data-problem hidden>
+    <h2 data-problem-title></h2>
+    <p class="meta" data-problem-body></p>
+  </section>
+
+  <form data-form novalidate hidden>
+    <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+    <!-- Step 1: you and when -->
+    <fieldset class="step" data-step="1">
+      <legend>You and when</legend>
+
+      <div class="q" data-q="name">
+        <span class="from-seller" data-pre hidden></span>
+        <label for="name">Your name</label>
+        <input type="text" id="name" name="name" autocomplete="name" maxlength="80">
+      </div>
+
+      <div class="q" data-q="phone">
+        <span class="from-seller" data-pre hidden></span>
+        <label for="phone">WhatsApp number</label>
+        <div class="phone-wrap"><span class="cc" data-cc>+</span><input type="tel" id="phone" name="phone" autocomplete="tel" inputmode="tel" maxlength="20"></div>
+      </div>
+
+      <div class="q" data-q="date" role="group" aria-labelledby="date-l">
+        <span class="from-seller" data-pre hidden></span>
+        <span class="qlabel" id="date-l">When do you need it?</span>
+        <div class="days" data-days></div>
+        <div class="chips"><label class="chip"><input type="radio" name="date" value="other"><span>Another date</span></label></div>
+        <input type="date" name="date_other" aria-label="Pick another date" data-date-other hidden>
+      </div>
+
+      <div class="q" data-q="time" role="group" aria-labelledby="tod-l">
+        <span class="qlabel" id="tod-l">What time?</span>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="tod" value="morning"><span>Morning<small>9 am–12</small></span></label>
+          <label class="chip"><input type="radio" name="tod" value="afternoon"><span>Afternoon<small>12–4 pm</small></span></label>
+          <label class="chip"><input type="radio" name="tod" value="evening"><span>Evening<small>4–8 pm</small></span></label>
+        </div>
+        <label for="time" class="help" style="margin-top:2px">Exact time <span class="opt">(optional)</span></label>
+        <input type="time" id="time" name="time" step="900">
+      </div>
+
+      <div class="q" data-q="fulfilment" role="group" aria-labelledby="ful-l">
+        <span class="qlabel" id="ful-l">Pickup or delivery?</span>
+        <div class="big chips">
+          <label class="chip"><input type="radio" name="fulfilment" value="pickup"><span>I'll pick it up</span></label>
+          <label class="chip"><input type="radio" name="fulfilment" value="delivery"><span>Deliver it<small>charges may apply</small></span></label>
+        </div>
+        <div class="reveal" data-address hidden>
+          <label for="address">Delivery address</label>
+          <textarea id="address" name="address" autocomplete="street-address" maxlength="300" rows="2" placeholder="Flat, building, area"></textarea>
+          <label for="landmark">Landmark <span class="opt">(optional)</span></label>
+          <input type="text" id="landmark" name="landmark" maxlength="80" placeholder="Near…">
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- Step 2: the order -->
+    <fieldset class="step" data-step="2" hidden>
+      <legend data-l="step2">Your order</legend>
+
+      <div class="q" data-q="item">
+        <span class="from-seller" data-pre hidden></span>
+        <label for="item" data-l="item">What would you like?</label>
+        <input type="text" id="item" name="item" maxlength="120" data-ph="itemPh">
+      </div>
+
+      <div class="q" data-q="variant">
+        <span class="from-seller" data-pre hidden></span>
+        <label for="variant"><span data-l="variant">Type</span> <span class="opt">(optional)</span></label>
+        <input type="text" id="variant" name="variant" maxlength="80" data-ph="variantPh">
+      </div>
+
+      <div class="q" data-q="size" role="group">
+        <span class="from-seller" data-pre hidden></span>
+        <span class="qlabel"><span data-l="size">Size</span> <span class="opt">(optional)</span></span>
+        <div class="chips" data-sizes hidden></div>
+        <input type="text" name="size_text" maxlength="40" aria-label="Size" data-size-text data-ph="sizePh">
+      </div>
+
+      <div class="q" data-q="qty" data-qty-q>
+        <label for="qty">How many?</label>
+        <input type="number" id="qty" name="qty" min="1" max="999" inputmode="numeric" value="1">
+      </div>
+
+      <div class="q" data-q="egg" role="group" aria-labelledby="egg-l" data-egg-q hidden>
+        <span class="qlabel" id="egg-l">Egg or eggless?</span>
+        <div class="big chips diet">
+          <label class="chip"><input type="radio" name="egg" value="eggless"><span>Eggless</span></label>
+          <label class="chip"><input type="radio" name="egg" value="with_egg"><span>With egg</span></label>
+        </div>
+      </div>
+
+      <div class="q" data-q="flags" role="group" aria-labelledby="fl-l" data-flags-q hidden>
+        <span class="qlabel" id="fl-l">Any of these? <span class="opt">(optional)</span></span>
+        <div class="chips diet" data-flags></div>
+      </div>
+
+      <div class="q" data-q="allergy" role="group" aria-labelledby="al-l" data-allergy-q hidden>
+        <span class="qlabel" id="al-l">Any allergies we should know about?</span>
+        <div class="big chips">
+          <label class="chip"><input type="radio" name="allergy" value="no"><span>No allergies</span></label>
+          <label class="chip allergy-yes"><input type="radio" name="allergy" value="yes"><span>Yes</span></label>
+        </div>
+        <div class="reveal" data-allergy hidden>
+          <label for="allergy_detail">Which ones?</label>
+          <input type="text" id="allergy_detail" name="allergy_detail" maxlength="100" placeholder="e.g. nuts, gluten">
+        </div>
+      </div>
+
+      <div class="q" data-q="message" data-message-q>
+        <span class="from-seller" data-pre hidden></span>
+        <label for="message"><span data-l="message">Message</span> <span class="opt">(optional)</span></label>
+        <input type="text" id="message" name="message" maxlength="60" data-ph="messagePh">
+        <p class="count" aria-live="polite" data-count>0 / 60</p>
+        <p class="msg-preview" data-preview>Leave it empty for no message.</p>
+      </div>
+
+      <div class="q" data-q="look">
+        <label for="look">How should it look? <span class="opt">(optional)</span></label>
+        <input type="text" id="look" name="look" maxlength="200" placeholder="Theme, colours, style">
+        <div class="photos" data-photos>
+          <label class="add-photo" data-add-photo>+ Photo<input type="file" accept="image/*" multiple aria-label="Add reference photos (up to 3)"></label>
+        </div>
+        <p class="help" style="margin-top:0">Up to 3 photos of designs you like.</p>
+      </div>
+
+      <div class="q" data-q="occasion" role="group" aria-labelledby="oc-l">
+        <span class="qlabel" id="oc-l">What's the occasion? <span class="opt">(optional)</span></span>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="occasion" value="Birthday"><span>Birthday</span></label>
+          <label class="chip"><input type="radio" name="occasion" value="Anniversary"><span>Anniversary</span></label>
+          <label class="chip"><input type="radio" name="occasion" value="Festival"><span>Festival</span></label>
+          <label class="chip"><input type="radio" name="occasion" value="Other"><span>Other</span></label>
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- Step 3: check and send -->
+    <fieldset class="step" data-step="3" hidden>
+      <legend>Check and send</legend>
+      <dl class="review" data-review></dl>
+      <div class="money" data-money hidden><span>Agreed price</span><span data-price></span></div>
+      <p class="terms" data-terms hidden></p>
+      <div class="q" data-q="notes">
+        <label for="notes">Anything else? <span class="opt">(optional)</span></label>
+        <input type="text" id="notes" name="notes" maxlength="300" placeholder="e.g. please add candles">
+      </div>
+      <label class="agree" data-q="confirmed">
+        <input type="checkbox" name="confirmed" value="yes">
+        <span data-agree-text>I've checked these details.</span>
+      </label>
+    </fieldset>
+
+    <p class="err" data-err role="alert" hidden></p>
+    <div class="nav">
+      <button type="button" class="btn btn-line" data-back hidden>Back</button>
+      <button type="submit" class="btn btn-ink" data-next>Next</button>
+    </div>
+    <p class="saved-note">Your answers are saved on this phone until you send them.</p>
+  </form>
+
+  <section class="state" data-done hidden tabindex="-1" aria-labelledby="done-h">
+    <div class="tick" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2 id="done-h" data-done-title>Sent</h2>
+    <p class="meta" data-done-meta></p>
+    <p data-done-hint>Keep a copy in your WhatsApp chat with them, so you both have it in writing.</p>
+    <a class="btn btn-sun" data-wa href="#" target="_blank" rel="noopener" hidden>Send a copy on WhatsApp</a>
+    <pre class="copy" data-copy></pre>
+  </section>
+
+  <p class="made">Made with <b>readybird</b></p>
+</main>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CFG = window.READYBIRD_FORM_CONFIG || {};
+  var FN = String(CFG.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var CALLING = { IN: "+91", NL: "+31", ES: "+34", GB: "+44", US: "+1", AE: "+971", AU: "+61", CA: "+1", SG: "+65", DE: "+49", FR: "+33", BE: "+32" };
+  var FLAG_LABEL = { eggless: "Eggless", nut_free: "Nut-free", sugar_free: "Sugar-free", jain: "Jain", gluten_free: "Gluten-free", dairy_free: "Dairy-free", vegan: "Vegan" };
+
+  // Labels per business type (the same idea as seg.* in the app). Bakery words are labels only.
+  var SEG = {
+    home_baker: { step2: "Your cake", item: "What would you like?", itemPh: "e.g. Cake, cupcakes", itemDefault: "Cake", variant: "Flavour", variantPh: "e.g. Chocolate truffle", size: "Size", sizePh: "e.g. 3 kg, 2 tiers", message: "Message on the cake", messagePh: "e.g. Happy Birthday Dhruvi",
+      sizes: [["0.5 kg", "½ kg", "5–6 people"], ["1 kg", "1 kg", "10–12 people"], ["1.5 kg", "1.5 kg", "15–18 people"], ["2 kg", "2 kg", "20–24 people"]], qty: false },
+    home_food: { step2: "Your order", item: "What would you like?", itemPh: "e.g. Veg thali", variant: "Type", variantPh: "e.g. Jain, less spicy", size: "Portion", sizePh: "e.g. Serves 4", message: "", qty: true },
+    gifts: { step2: "Your order", item: "What would you like?", itemPh: "e.g. Diwali hamper", variant: "Theme", variantPh: "e.g. Pastel, gold", size: "Size", sizePh: "e.g. Large box", message: "Gift note", messagePh: "e.g. With love, Riya", qty: true },
+    florist: { step2: "Your flowers", item: "What would you like?", itemPh: "e.g. Bouquet of roses", variant: "Colours", variantPh: "e.g. Red and white", size: "Size", sizePh: "e.g. 12 stems", message: "Card message", messagePh: "e.g. Happy anniversary, love Sam", qty: true },
+    art: { step2: "Your piece", item: "What would you like?", itemPh: "e.g. Family portrait", variant: "Style or medium", variantPh: "e.g. Watercolour", size: "Size", sizePh: "e.g. A3", message: "Names or words on the piece", messagePh: "Exact words", qty: true },
+    handmade: { step2: "Your order", item: "What would you like?", itemPh: "e.g. Crochet tote bag", variant: "Colour", variantPh: "e.g. Mustard", size: "Size", sizePh: "e.g. Medium", message: "Name or text to add", messagePh: "Exact words", qty: true },
+    clothing: { step2: "Your order", item: "What would you like?", itemPh: "e.g. Cotton kurta", variant: "Colour", variantPh: "e.g. Navy", size: "Size", sizePh: "e.g. M", message: "Name or text to print", messagePh: "Exact words", qty: true },
+    other: { step2: "Your order", item: "What would you like?", itemPh: "What you'd like to order", variant: "Type", variantPh: "", size: "Size", sizePh: "e.g. Large", message: "Message or name to print", messagePh: "Exact words", qty: true }
+  };
+
+  var token = (new URLSearchParams(location.search).get("t") || "").trim().toLowerCase();
+  var form = $("[data-form]");
+  var F = null; // the form details from form-get
+  var L = SEG.other;
+  var step = 1;
+  var photos = []; // { url, base64 }
+  var KEY = "rb-form-" + token;
+
+  function call(name, body) {
+    return fetch(FN + name, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: CFG.publishableKey || "" },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
+  }
+
+  function problem(title, body) {
+    $("[data-loading]").hidden = true;
+    form.hidden = true;
+    $("[data-problem]").hidden = false;
+    $("[data-problem-title]").textContent = title;
+    $("[data-problem-body]").textContent = body;
+  }
+
+  /* ---------- dates ---------- */
+  function addDays(iso, n) { var p = iso.split("-").map(Number); var d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)); return d.toISOString().slice(0, 10); }
+  function fmtDate(iso) { var p = iso.split("-").map(Number); var d = new Date(Date.UTC(p[0], p[1] - 1, p[2])); return WEEK[d.getUTCDay()] + ", " + d.getUTCDate() + " " + MON[d.getUTCMonth()]; }
+  function fmtTime(hhmm) { var h = Number(hhmm.slice(0, 2)), m = hhmm.slice(3, 5); return (h % 12 || 12) + (m === "00" ? "" : ":" + m) + (h < 12 ? " am" : " pm"); }
+  function money(minor) {
+    var cur = F.currency || "INR", loc = "en-" + (F.country || "IN");
+    var digits = new Intl.NumberFormat(loc, { style: "currency", currency: cur }).resolvedOptions().maximumFractionDigits;
+    var major = minor / Math.pow(10, digits);
+    return new Intl.NumberFormat(loc, { style: "currency", currency: cur, minimumFractionDigits: Number.isInteger(major) ? 0 : digits }).format(major);
+  }
+
+  /* ---------- set up from form-get ---------- */
+  function setup() {
+    L = SEG[F.segment] || SEG.other;
+    var pre = F.prefill || {};
+    var name = F.business_name || "Order form";
+    document.title = "Order form · " + name;
+    $("[data-shop]").textContent = name;
+    $("[data-avatar]").textContent = name.split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join("").toUpperCase() || "·";
+    $("[data-sub]").textContent = "Order form";
+    $("[data-cc]").textContent = CALLING[F.country] || "+";
+    $("[data-cc]").hidden = !CALLING[F.country];
+    var hasPre = Object.keys(pre).length > 0;
+    $("[data-hello]").textContent = hasPre
+      ? (pre.name ? "Hi " + pre.name.split(" ")[0] + "! " : "Hi! ") + "Here's what we have so far. Please check it, fill in the rest and send. It takes about a minute."
+      : "Fill this in and we'll confirm your order on WhatsApp. It takes about 2 minutes.";
+    $("[data-hello]").hidden = false;
+    $("[data-progress]").hidden = false;
+    $$("[data-pre]").forEach(function (el) { el.textContent = "Filled in by " + name + " · please check"; });
+
+    $$("[data-l]").forEach(function (el) { var k = el.getAttribute("data-l"); if (L[k]) el.textContent = L[k]; });
+    $$("[data-ph]").forEach(function (el) { el.placeholder = L[el.getAttribute("data-ph")] || ""; });
+    $("[data-agree-text]").textContent = "I've checked these details. " + name + " will make my order exactly as written here.";
+
+    // Dates: today and the next 13 days, in the seller's time zone.
+    var days = $("[data-days]");
+    for (var i = 0; i < 14; i++) {
+      var iso = addDays(F.today, i), p = iso.split("-").map(Number), wd = new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay();
+      days.insertAdjacentHTML("beforeend", '<label class="chip"><input type="radio" name="date" value="' + iso + '"><span><i>' +
+        (i === 0 ? "Today" : i === 1 ? "Tomorrow" : WEEK[wd]) + "</i><b>" + p[2] + "</b><i>" + MON[p[1] - 1] + "</i></span></label>");
+    }
+    $("[data-date-other]").min = F.today;
+    $("[data-date-other]").max = addDays(F.today, 365);
+
+    // Sizes as taps where the business has common ones.
+    if (L.sizes) {
+      $("[data-sizes]").innerHTML = L.sizes.map(function (s) {
+        return '<label class="chip"><input type="radio" name="size" value="' + esc(s[0]) + '"><span>' + esc(s[1]) + "<small>" + esc(s[2]) + "</small></span></label>";
+      }).join("") + '<label class="chip"><input type="radio" name="size" value="other"><span>Other</span></label>';
+      $("[data-sizes]").hidden = false;
+    }
+    $("[data-qty-q]").hidden = !L.qty;
+    $("[data-message-q]").hidden = !L.message;
+
+    // Diet: asked only of food businesses, from the market's closed list. Never defaulted.
+    var flags = F.flags || [];
+    $("[data-egg-q]").hidden = flags.indexOf("eggless") < 0;
+    var others = flags.filter(function (f) { return f !== "eggless"; });
+    $("[data-flags]").innerHTML = others.map(function (f) {
+      return '<label class="chip"><input type="checkbox" name="flag" value="' + esc(f) + '"><span>' + esc(FLAG_LABEL[f] || f) + "</span></label>";
+    }).join("");
+    $("[data-flags-q]").hidden = others.length === 0;
+    $("[data-allergy-q]").hidden = flags.length === 0;
+
+    if (pre.total_minor != null) { $("[data-price]").textContent = money(pre.total_minor); $("[data-money]").hidden = false; }
+    if (F.policy_text) { $("[data-terms]").innerHTML = "<b>" + esc(name) + "'s terms:</b> " + esc(F.policy_text); $("[data-terms]").hidden = false; }
+
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    fill(saved ? saved.v : fromPrefill(pre));
+    $$("[data-pre]").forEach(function (el) {
+      var q = el.parentNode.getAttribute("data-q");
+      var on = { name: !!pre.name, phone: !!pre.phone_e164, date: !!pre.date, item: !!pre.item, variant: !!pre.variant, size: !!pre.size, message: !!pre.message }[q];
+      el.hidden = !on;
+      el.parentNode.classList.toggle("prefilled", !!on);
+    });
+
+    $("[data-loading]").hidden = true;
+    form.hidden = false;
+    sync();
+    go(saved && saved.step ? saved.step : 1, false);
+  }
+
+  function fromPrefill(pre) {
+    var v = {};
+    if (pre.name) v.name = pre.name;
+    if (pre.phone_e164) {
+      var cc = CALLING[F.country];
+      v.phone = cc && pre.phone_e164.indexOf(cc) === 0 ? pre.phone_e164.slice(cc.length) : pre.phone_e164;
+    }
+    if (pre.date) {
+      var inStrip = pre.date >= F.today && pre.date <= addDays(F.today, 13);
+      v.date = inStrip ? pre.date : "other";
+      if (!inStrip) v.date_other = pre.date;
+    }
+    v.item = pre.item || L.itemDefault || "";
+    if (pre.variant) v.variant = pre.variant;
+    if (pre.size) {
+      var known = (L.sizes || []).some(function (s) { return s[0] === pre.size; });
+      if (L.sizes) { v.size = known ? pre.size : "other"; if (!known) v.size_text = pre.size; } else v.size_text = pre.size;
+    }
+    if (pre.qty) v.qty = String(pre.qty);
+    if (pre.message) v.message = pre.message;
+    return v;
+  }
+
+  /* ---------- save and restore on this phone ---------- */
+  function values() {
+    var o = { flag: [] };
+    $$("input, textarea", form).forEach(function (el) {
+      if (!el.name || el.type === "file" || el.name === "website") return;
+      if (el.type === "radio") { if (el.checked) o[el.name] = el.value; }
+      else if (el.type === "checkbox") { if (el.name === "flag") { if (el.checked) o.flag.push(el.value); } else o[el.name] = el.checked ? "yes" : ""; }
+      else o[el.name] = el.value.trim();
+    });
+    return o;
+  }
+  function fill(o) {
+    $$("input, textarea", form).forEach(function (el) {
+      if (!el.name || el.type === "file" || el.name === "website") return;
+      if (el.type === "radio") el.checked = o[el.name] === el.value;
+      else if (el.type === "checkbox") el.checked = el.name === "flag" ? (o.flag || []).indexOf(el.value) >= 0 : o[el.name] === "yes";
+      else if (o[el.name] != null) el.value = o[el.name];
+    });
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ v: values(), step: step })); } catch (e) {} }
+
+  function sync() {
+    var v = values();
+    $("[data-address]").hidden = v.fulfilment !== "delivery";
+    $("[data-allergy]").hidden = v.allergy !== "yes";
+    $("[data-date-other]").hidden = v.date !== "other";
+    if (L.sizes) $("[data-size-text]").hidden = v.size !== "other";
+    var msg = v.message || "";
+    $("[data-count]").textContent = msg.length + " / 60";
+    $("[data-preview]").innerHTML = msg ? "We'll write exactly: <b>" + esc(msg) + "</b>" : "Leave it empty for no message.";
+  }
+
+  /* ---------- steps ---------- */
+  var LABELS = ["You and when", "", "Check and send"];
+  function go(n, focus) {
+    step = n;
+    $$(".step").forEach(function (s) { s.hidden = Number(s.getAttribute("data-step")) !== n; });
+    $$("[data-progress] span").forEach(function (s, i) { s.classList.toggle("on", i < n); });
+    $("[data-step-label]").textContent = "Step " + n + " of 3 · " + (n === 2 ? L.step2 : LABELS[n - 1]);
+    $("[data-back]").hidden = n === 1;
+    $("[data-next]").textContent = n === 3 ? "Send to " + F.business_name : "Next";
+    if (n === 3) renderReview();
+    save();
+    if (focus) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      var lg = $("legend", $('.step[data-step="' + n + '"]'));
+      lg.setAttribute("tabindex", "-1");
+      lg.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- checks (the server checks again) ---------- */
+  function phoneOk(p) {
+    var x = String(p || "").replace(/[^\d+]/g, "");
+    if (F.country === "IN" && x.charAt(0) !== "+") {
+      x = x.replace(/\D/g, "");
+      if (x.length === 12 && x.indexOf("91") === 0) x = x.slice(2);
+      if (x.length === 11 && x.charAt(0) === "0") x = x.slice(1);
+      return /^[6-9]\d{9}$/.test(x);
+    }
+    return x.replace(/\D/g, "").length >= 7;
+  }
+  function chosenDate(v) { return v.date === "other" ? v.date_other : v.date; }
+  function problems(n) {
+    var v = values(), p = [], flags = F.flags || [];
+    if (n === 1) {
+      if (!v.name) p.push(["name", "Please add your name."]);
+      if (!phoneOk(v.phone)) p.push(["phone", "Please check the WhatsApp number."]);
+      var d = chosenDate(v);
+      if (!d || d < F.today) p.push(["date", "Please pick a date."]);
+      if (!v.tod && !v.time) p.push(["time", "Please pick a time."]);
+      if (!v.fulfilment) p.push(["fulfilment", "Pickup or delivery?"]);
+      else if (v.fulfilment === "delivery" && !v.address) p.push(["fulfilment", "Please add the delivery address."]);
+    }
+    if (n === 2) {
+      if (!v.item) p.push(["item", "Please tell us what you'd like."]);
+      if (L.sizes && v.size === "other" && !v.size_text) p.push(["size", "Which size?"]);
+      if (flags.indexOf("eggless") >= 0 && !v.egg) p.push(["egg", "Please tell us: egg or eggless?"]);
+      if (flags.length) {
+        if (!v.allergy) p.push(["allergy", "Please tell us about allergies, even if there are none."]);
+        else if (v.allergy === "yes" && !v.allergy_detail) p.push(["allergy", "Which allergies?"]);
+      }
+    }
+    if (n === 3 && !v.confirmed) p.push(["confirmed", "Please tick the box to confirm the details."]);
+    return p;
+  }
+  function clearErrors() {
+    $$(".err-inline").forEach(function (e) { e.remove(); });
+    $$(".invalid").forEach(function (e) { e.classList.remove("invalid"); });
+    $("[data-err]").hidden = true;
+  }
+  function showErrors(p) {
+    clearErrors();
+    p.forEach(function (x) {
+      var q = $('[data-q="' + x[0] + '"]');
+      if (!q) return;
+      q.classList.add("invalid");
+      if (!q.classList.contains("agree")) q.insertAdjacentHTML("beforeend", '<p class="err err-inline">' + esc(x[1]) + "</p>");
+    });
+    var e = $("[data-err]");
+    e.textContent = p.length === 1 ? p[0][1] : "A few answers are missing. They're marked in red above.";
+    e.hidden = false;
+    var first = $('[data-q="' + p[0][0] + '"]');
+    if (first) {
+      first.scrollIntoView({ behavior: "smooth", block: "center" });
+      var input = $("input:not([type=hidden]), textarea", first);
+      if (input) input.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- answers and summary ---------- */
+  function sizeOf(v) { return L.sizes ? (v.size === "other" ? v.size_text : v.size || "") : v.size_text || ""; }
+  function answers() {
+    var v = values();
+    return {
+      name: v.name, phone: v.phone, date: chosenDate(v),
+      part_of_day: v.time ? null : v.tod || null, time: v.time || null,
+      fulfilment: v.fulfilment, address: v.fulfilment === "delivery" ? v.address : null, landmark: v.fulfilment === "delivery" ? v.landmark || null : null,
+      item: v.item, variant: v.variant || null, size: sizeOf(v) || null, qty: L.qty ? Math.max(1, parseInt(v.qty, 10) || 1) : 1,
+      egg: v.egg || null, flags: v.flag || [], allergy: v.allergy || null, allergy_detail: v.allergy === "yes" ? v.allergy_detail : null,
+      message: L.message ? v.message || null : null, look: v.look || null, occasion: v.occasion || null, notes: v.notes || null,
+      confirmed: v.confirmed === "yes"
+    };
+  }
+  function when(a) {
+    return (a.date ? fmtDate(a.date) : "") + (a.time ? ", " + fmtTime(a.time) : a.part_of_day ? ", " + a.part_of_day : "");
+  }
+  function orderLine(a) {
+    return [a.qty > 1 ? a.qty + " ×" : "", a.size, a.variant, a.item].filter(Boolean).join(" ");
+  }
+  function dietLine(a) {
+    var parts = [];
+    if (a.egg) parts.push(a.egg === "eggless" ? "Eggless" : "With egg");
+    a.flags.forEach(function (f) { parts.push(FLAG_LABEL[f] || f); });
+    return parts.join(", ");
+  }
+  function renderReview() {
+    var a = answers(), flags = F.flags || [];
+    var rows = [
+      [1, "Name", esc(a.name)],
+      [1, "WhatsApp", esc(a.phone)],
+      [1, "When", esc(when(a))],
+      [1, a.fulfilment === "delivery" ? "Delivery to" : "Pickup", a.fulfilment === "delivery" ? esc(a.address + (a.landmark ? " (near " + a.landmark + ")" : "")) : "From " + esc(F.business_name)],
+      [2, "Order", esc(orderLine(a))]
+    ];
+    if (flags.length) {
+      var dl = dietLine(a);
+      rows.push([2, "Diet", dl ? '<span class="tag tag-diet">' + esc(dl) + "</span>" : "No special needs"]);
+      rows.push([2, "Allergies", a.allergy === "yes" ? '<span class="tag tag-red">' + esc(a.allergy_detail) + "</span>" : "None"]);
+    }
+    if (L.message) rows.push([2, L.message.split(" ")[0] === "Message" ? "Message" : L.message, a.message ? "“" + esc(a.message) + "”" : "None"]);
+    var look = [a.look, photos.length ? photos.length + " photo" + (photos.length > 1 ? "s" : "") : ""].filter(Boolean).join(" · ");
+    if (look) rows.push([2, "Look", esc(look)]);
+    if (a.occasion) rows.push([2, "Occasion", esc(a.occasion)]);
+    $("[data-review]").innerHTML = rows.map(function (r) {
+      return "<div><dt>" + esc(r[1]) + "</dt><dd>" + r[2] + '</dd><button type="button" data-edit="' + r[0] + '" aria-label="Change ' + esc(r[1]) + '">Change</button></div>';
+    }).join("");
+  }
+  function copyText(a, ref, at) {
+    var lines = ["*Order for " + F.business_name + "* (" + ref + ")", "Name: " + a.name, "When: " + when(a),
+      a.fulfilment === "delivery" ? "Delivery to: " + a.address + (a.landmark ? " (near " + a.landmark + ")" : "") : "Pickup",
+      "Order: " + orderLine(a)];
+    if ((F.flags || []).length) {
+      lines.push("Diet: " + (dietLine(a) || "No special needs"));
+      lines.push("Allergies: " + (a.allergy === "yes" ? a.allergy_detail : "None"));
+    }
+    if (L.message) lines.push((L.message) + ": " + (a.message ? "“" + a.message + "”" : "None"));
+    if (a.look) lines.push("Look: " + a.look);
+    if (a.notes) lines.push("Notes: " + a.notes);
+    if (F.prefill && F.prefill.total_minor != null) lines.push("Agreed price: " + money(F.prefill.total_minor));
+    lines.push("", "I've checked these details. Sent " + at + " with Readybird.");
+    return lines.join("\n");
+  }
+
+  /* ---------- photos: shrunk on the phone before sending ---------- */
+  function shrink(file) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+        var c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        var data = c.toDataURL("image/jpeg", 0.72);
+        resolve({ url: data, base64: data.split(",")[1] });
+        URL.revokeObjectURL(url);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+      img.src = url;
+    });
+  }
+  function renderPhotos() {
+    var box = $("[data-photos]");
+    $$(".ph", box).forEach(function (p) { p.remove(); });
+    photos.forEach(function (p, i) {
+      box.insertAdjacentHTML("beforeend", '<div class="ph"><img src="' + p.url + '" alt="Reference photo ' + (i + 1) + '"><button type="button" data-rm="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button></div>');
+    });
+    $("[data-add-photo]").hidden = photos.length >= 3;
+    box.appendChild($("[data-add-photo]"));
+  }
+  $("[data-add-photo] input").addEventListener("change", function (e) {
+    var files = Array.prototype.slice.call(e.target.files || []).slice(0, 3 - photos.length);
+    e.target.value = "";
+    Promise.all(files.map(function (f) { return shrink(f).catch(function () { return null; }); })).then(function (list) {
+      list.forEach(function (p) { if (p && photos.length < 3) photos.push(p); });
+      renderPhotos();
+    });
+  });
+  $("[data-photos]").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-rm]");
+    if (b) { photos.splice(Number(b.getAttribute("data-rm")), 1); renderPhotos(); }
+  });
+
+  /* ---------- send ---------- */
+  var FIELD_STEP = { name: 1, phone: 1, date: 1, time: 1, fulfilment: 1, address: 1, item: 2, egg: 2, allergy: 2, confirmed: 3 };
+  function send() {
+    var a = answers();
+    var btn = $("[data-next]");
+    btn.disabled = true; btn.textContent = "Sending…";
+    call("form-submit", { token: token, answers: a, photos: photos.map(function (p) { return { base64: p.base64 }; }), website: (form.elements.website || {}).value || "" })
+      .then(function (r) {
+        btn.disabled = false; btn.textContent = "Send to " + F.business_name;
+        if (r.body && r.body.ok) return done(a, r.body.ref, r.body.at);
+        var err = r.body && r.body.error;
+        if (err === "invalid" && r.body.fields && r.body.fields.length) {
+          var f = r.body.fields[0];
+          go(FIELD_STEP[f] || 1, true);
+          showErrors([[f === "address" ? "fulfilment" : f, "Please check this answer."]]);
+          return;
+        }
+        if (err === "used") return problem("Already sent", "This form was already sent to " + F.business_name + ". Message them on WhatsApp if something needs changing.");
+        if (err === "expired") return problem("This link has expired", "Ask " + F.business_name + " to send you a new one.");
+        if (err === "bad_photo" || err === "too_large") { showErrors([["look", "One of the photos could not be sent. Remove it and try again."]]); return; }
+        showErrors([["confirmed", "Could not send. Check your internet and try again."]]);
+      })
+      .catch(function () {
+        btn.disabled = false; btn.textContent = "Send to " + F.business_name;
+        showErrors([["confirmed", "Could not send. Check your internet and try again."]]);
+      });
+  }
+  function done(a, ref, atIso) {
+    var d = new Date(atIso || Date.now());
+    var at = WEEK[d.getDay()] + " " + d.getDate() + " " + MON[d.getMonth()] + ", " + fmtTime(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"));
+    var text = copyText(a, ref, at);
+    form.hidden = true;
+    $("[data-done-title]").textContent = "Sent to " + F.business_name;
+    $("[data-done-meta]").textContent = "Order " + ref + " · sent " + at;
+    $("[data-copy]").innerHTML = esc(text).replace(/\*([^*\n]+)\*/g, "<b>$1</b>");
+    var wa = F.whatsapp_number ? "https://wa.me/" + F.whatsapp_number.replace(/^\+/, "") + "?text=" + encodeURIComponent(text) : "https://wa.me/?text=" + encodeURIComponent(text);
+    $("[data-wa]").href = wa;
+    $("[data-wa]").hidden = false;
+    $("[data-done]").hidden = false;
+    $("[data-done]").focus();
+    $("[data-step-label]").textContent = "Sent";
+    $$("[data-progress] span").forEach(function (s) { s.classList.add("on"); });
+    try { localStorage.removeItem(KEY); } catch (e) {}
+  }
+
+  /* ---------- events ---------- */
+  form.addEventListener("input", function () { sync(); save(); });
+  form.addEventListener("change", function (e) {
+    sync(); save();
+    var q = e.target.closest(".q, .agree");
+    if (q && q.classList.contains("invalid")) { q.classList.remove("invalid"); var er = $(".err-inline", q); if (er) er.remove(); }
+    if (e.target.name === "date" && e.target.value === "other") $("[data-date-other]").focus();
+    if (e.target.name === "fulfilment" && e.target.value === "delivery") $("#address").focus();
+    if (e.target.name === "allergy" && e.target.value === "yes") $("#allergy_detail").focus();
+    if (e.target.name === "size" && e.target.value === "other") $("[data-size-text]").focus();
+  });
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var p = problems(step);
+    if (p.length) { showErrors(p); return; }
+    clearErrors();
+    if (step < 3) go(step + 1, true); else send();
+  });
+  $("[data-back]").addEventListener("click", function () { clearErrors(); go(step - 1, true); });
+  $("[data-review]").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-edit]");
+    if (b) go(Number(b.getAttribute("data-edit")), true);
+  });
+
+  /* ---------- start ---------- */
+  if (!/^[0-9a-f]{32}$/.test(token)) { problem("This link doesn't work", "Check that you opened the whole link, or ask for a new one."); return; }
+  if (!CFG.supabaseUrl || CFG.supabaseUrl.indexOf("YOUR-") >= 0) { problem("Not set up yet", "This form page has not been connected yet."); return; }
+  call("form-get", { token: token }).then(function (r) {
+    var s = r.body && r.body.state;
+    if (s === "open") { F = r.body.form; setup(); return; }
+    if (s === "used") return problem("Already sent", "This order form was already filled in. Message the seller on WhatsApp if something needs changing.");
+    if (s === "expired") return problem("This link has expired", "Ask the seller to send you a new one.");
+    problem("This link doesn't work", "Check that you opened the whole link, or ask the seller for a new one.");
+  }).catch(function () { problem("Could not open the form", "Check your internet and reload the page."); });
+})();
+</script>
+</body>
+</html>
