@@ -105,7 +105,7 @@
   .add-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
   .err { color: var(--red); font-weight: 600; font-size: 14.5px; }
-  .q.invalid input[type=text], .q.invalid input[type=tel], .q.invalid textarea { border-color: var(--red); }
+  .q.invalid input[type=text], .q.invalid input[type=tel], .q.invalid input[type=number], .q.invalid textarea { border-color: var(--red); }
   .q.invalid .chip span { border-color: #E9B4AA; }
   .agree.invalid { border-color: var(--red); }
 
@@ -296,6 +296,9 @@
           <label class="chip"><input type="radio" name="occasion" value="Other"><span>Other</span></label>
         </div>
       </div>
+
+      <!-- The seller's own questions (up to 5), drawn from the link's copy of them. -->
+      <div class="custom-fields" data-custom-fields></div>
     </fieldset>
 
     <!-- Step 3: check and send -->
@@ -471,6 +474,7 @@
 
     if (pre.total_minor != null) { $("[data-price]").textContent = money(pre.total_minor); $("[data-money]").hidden = false; }
     if (F.policy_text) { $("[data-terms]").innerHTML = "<b>" + esc(name) + "'s terms:</b> " + esc(F.policy_text); $("[data-terms]").hidden = false; }
+    renderCustomFields();
 
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
@@ -490,6 +494,40 @@
     sync();
     go(saved && saved.step ? saved.step : 1, false);
   }
+
+  /* ---------- the seller's own questions ----------
+     Same rules as supabase/functions/_shared/form/custom.ts: form-submit checks them again. */
+  var CUSTOM_MAX = { text: 120, textarea: 300, number: 20 };
+  function customFields() { return Array.isArray(F.custom_fields) ? F.custom_fields.slice(0, 5) : []; }
+  function renderCustomFields() {
+    $("[data-custom-fields]").innerHTML = customFields().map(function (f) {
+      var name = "custom_" + esc(f.id);
+      var opt = f.required ? "" : ' <span class="opt">(optional)</span>';
+      var open = '<div class="q" data-q="' + name + '"';
+      if (f.type === "yes_no" || f.type === "select") {
+        var options = f.type === "yes_no" ? [["yes", "Yes"], ["no", "No"]]
+          : (Array.isArray(f.options) ? f.options : []).map(function (o) { return [o, o]; });
+        return open + ' role="group" aria-labelledby="' + name + '-l"><span class="qlabel" id="' + name + '-l">' + esc(f.label) + opt + "</span>" +
+          '<div class="chips">' + options.map(function (o) {
+            return '<label class="chip"><input type="radio" name="' + name + '" value="' + esc(o[0]) + '"><span>' + esc(o[1]) + "</span></label>";
+          }).join("") + "</div></div>";
+      }
+      var label = '<label for="' + name + '">' + esc(f.label) + opt + "</label>";
+      if (f.type === "textarea") return open + ">" + label + '<textarea id="' + name + '" name="' + name + '" maxlength="300"></textarea></div>';
+      if (f.type === "number") return open + ">" + label + '<input type="number" inputmode="decimal" id="' + name + '" name="' + name + '"></div>';
+      return open + ">" + label + '<input type="text" id="' + name + '" name="' + name + '" maxlength="120"></div>';
+    }).join("");
+  }
+  function customProblems(v) {
+    var p = [];
+    customFields().forEach(function (f) {
+      var value = String(v["custom_" + f.id] || "").trim();
+      if (!value) { if (f.required) p.push(["custom_" + f.id, "Please answer this."]); return; }
+      if (f.type === "number" && (!isFinite(Number(value)) || value.length > CUSTOM_MAX.number)) p.push(["custom_" + f.id, "Please enter a number."]);
+    });
+    return p;
+  }
+  function customText(f, value) { return f.type === "yes_no" ? (value === "yes" ? "Yes" : "No") : value; }
 
   function fromPrefill(pre) {
     var v = {};
@@ -513,7 +551,7 @@
   /* ---------- save and restore on this phone ---------- */
   function values() {
     var o = { flag: [] };
-    $$("input, textarea", form).forEach(function (el) {
+    $$("input, textarea, select", form).forEach(function (el) {
       if (!el.name || el.type === "file" || el.name === "website") return;
       if (el.type === "radio") { if (el.checked) o[el.name] = el.value; }
       else if (el.type === "checkbox") { if (el.name === "flag") { if (el.checked) o.flag.push(el.value); } else o[el.name] = el.checked ? "yes" : ""; }
@@ -591,6 +629,7 @@
         if (!v.allergy) p.push(["allergy", "Please tell us about allergies, even if there are none."]);
         else if (v.allergy === "yes" && !v.allergy_detail) p.push(["allergy", "Which allergies?"]);
       }
+      p = p.concat(customProblems(v));
     }
     if (n === 3 && !v.confirmed) p.push(["confirmed", "Please tick the box to confirm the details."]);
     return p;
@@ -623,6 +662,10 @@
   function sizeOf(v) { return L.sizes ? (v.size === "other" ? v.size_text : v.size || "") : v.size_text || ""; }
   function answers() {
     var v = values();
+    var customAnswers = {};
+    customFields().forEach(function (f) {
+      customAnswers[f.id] = String(v["custom_" + f.id] || "").trim();
+    });
     return {
       name: v.name, phone: v.phone, date: chosenDate(v),
       part_of_day: v.time ? null : v.tod || null, time: v.time || null,
@@ -630,7 +673,8 @@
       item: v.item, variant: v.variant || null, size: sizeOf(v) || null, qty: L.qty ? Math.max(1, parseInt(v.qty, 10) || 1) : 1,
       egg: v.egg || null, flags: v.flag || [], allergy: v.allergy || null, allergy_detail: v.allergy === "yes" ? v.allergy_detail : null,
       message: L.message ? v.message || null : null, look: v.look || null, occasion: v.occasion || null, notes: v.notes || null,
-      confirmed: v.confirmed === "yes"
+      confirmed: v.confirmed === "yes",
+      custom_answers: customAnswers
     };
   }
   function when(a) {
@@ -663,6 +707,10 @@
     var look = [a.look, photos.length ? photos.length + " photo" + (photos.length > 1 ? "s" : "") : ""].filter(Boolean).join(" · ");
     if (look) rows.push([2, "Look", esc(look)]);
     if (a.occasion) rows.push([2, "Occasion", esc(a.occasion)]);
+    customFields().forEach(function (f) {
+      var value = a.custom_answers && a.custom_answers[f.id];
+      if (value) rows.push([2, f.label, esc(customText(f, value))]);
+    });
     $("[data-review]").innerHTML = rows.map(function (r) {
       return "<div><dt>" + esc(r[1]) + "</dt><dd>" + r[2] + '</dd><button type="button" data-edit="' + r[0] + '" aria-label="Change ' + esc(r[1]) + '">Change</button></div>';
     }).join("");
@@ -678,6 +726,10 @@
     if (L.message) lines.push((L.message) + ": " + (a.message ? "“" + a.message + "”" : "None"));
     if (a.look) lines.push("Look: " + a.look);
     if (a.notes) lines.push("Notes: " + a.notes);
+    customFields().forEach(function (f) {
+      var value = a.custom_answers && a.custom_answers[f.id];
+      if (value) lines.push(f.label + ": " + customText(f, value));
+    });
     if (F.prefill && F.prefill.total_minor != null) lines.push("Agreed price: " + money(F.prefill.total_minor));
     lines.push("", "I've checked these details. Sent " + at + " with Readybird.");
     return lines.join("\n");
@@ -735,7 +787,7 @@
         var err = r.body && r.body.error;
         if (err === "invalid" && r.body.fields && r.body.fields.length) {
           var f = r.body.fields[0];
-          go(FIELD_STEP[f] || 1, true);
+          go(FIELD_STEP[f] || (/^custom_/.test(f) ? 2 : 1), true);
           showErrors([[f === "address" ? "fulfilment" : f, "Please check this answer."]]);
           return;
         }
