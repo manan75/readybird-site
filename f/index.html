@@ -29,7 +29,7 @@
   }
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--fb); font-size: 17px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
-  button, input, textarea { font: inherit; color: inherit; }
+  button, input, textarea, select { font: inherit; color: inherit; }
   :focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
   [hidden] { display: none !important; }
   h1, h2 { font-family: var(--fd); font-weight: 800; letter-spacing: -0.015em; line-height: 1.1; margin: 0; }
@@ -60,6 +60,7 @@
     width: 100%; min-height: 50px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font-size: 17px;
   }
   textarea { min-height: 76px; resize: vertical; line-height: 1.4; }
+  select { width: 100%; min-height: 50px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font-size: 17px; }
   input:focus, textarea:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--sunrise); }
   .phone-wrap { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
   .cc { display: grid; place-items: center; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--track); font-weight: 600; }
@@ -108,6 +109,24 @@
   .q.invalid input[type=text], .q.invalid input[type=tel], .q.invalid input[type=number], .q.invalid textarea { border-color: var(--red); }
   .q.invalid .chip span { border-color: #E9B4AA; }
   .agree.invalid { border-color: var(--red); }
+  .q.invalid select { border-color: var(--red); }
+
+  /* The business's own step 2 (F.definition) */
+  .fixed2, .own2, .own-diet { display: grid; gap: 22px; }
+  .intro { margin-top: -10px; }
+  .items { display: grid; gap: 12px; }
+  .item { display: grid; gap: 12px; background: #FFFCF4; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; }
+  .q.invalid .item { border-color: #E9B4AA; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--fd); font-weight: 800; font-size: 17px; }
+  .grp { display: grid; gap: 6px; }
+  .glabel { font-weight: 700; font-size: 15px; }
+  .qty { display: grid; grid-template-columns: 50px 84px 50px auto; gap: 6px; align-items: center; }
+  .qty button { min-height: 46px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font-size: 22px; line-height: 1; cursor: pointer; }
+  .qty input { text-align: center; min-height: 46px; }
+  .qty span { font-size: 14px; color: var(--muted); }
+  .add-item { min-height: 50px; border: 1.5px dashed var(--ink); border-radius: 12px; background: transparent; font-weight: 700; cursor: pointer; }
+  .link { border: 0; background: none; color: var(--pen); font-weight: 600; font-size: 14px; cursor: pointer; padding: 0; }
+  .preview-note { margin-top: 12px; background: #fff; border: 2px dashed var(--ink); border-radius: 12px; padding: 8px 12px; font-weight: 700; font-size: 14.5px; }
 
   .nav { display: grid; grid-template-columns: auto 1fr; gap: 10px; margin-top: 26px; }
   .btn { min-height: 54px; border-radius: 12px; border: 2px solid var(--ink); font-weight: 700; font-size: 17px; cursor: pointer; padding: 0 18px; }
@@ -155,6 +174,7 @@
     <p class="hello" data-hello hidden></p>
     <div class="progress" aria-hidden="true" data-progress hidden><span></span><span></span><span></span></div>
     <p class="step-label" data-step-label aria-live="polite"></p>
+    <p class="preview-note" data-preview-note hidden>Preview: this is how your customers see your form. Nothing is required here, and it can't be sent.</p>
   </header>
 
   <section class="state" data-loading><p class="meta">Opening the form…</p></section>
@@ -221,6 +241,10 @@
     <fieldset class="step" data-step="2" hidden>
       <legend data-l="step2">Your order</legend>
 
+      <!-- The business's own step 2, drawn from F.definition. Old links: the fixed step 2 below. -->
+      <div class="own2" data-own2 hidden></div>
+
+      <div class="fixed2" data-fixed2>
       <div class="q" data-q="item">
         <span class="from-seller" data-pre hidden></span>
         <label for="item" data-l="item">What would you like?</label>
@@ -281,10 +305,12 @@
       <div class="q" data-q="look">
         <label for="look">How should it look? <span class="opt">(optional)</span></label>
         <input type="text" id="look" name="look" maxlength="200" placeholder="Theme, colours, style">
-        <div class="photos" data-photos>
-          <label class="add-photo" data-add-photo>+ Photo<input type="file" accept="image/*" multiple aria-label="Add reference photos (up to 3)"></label>
+        <div class="photo-picker" data-photo-picker>
+          <div class="photos" data-photos>
+            <label class="add-photo" data-add-photo>+ Photo<input type="file" accept="image/*" multiple aria-label="Add reference photos (up to 3)"></label>
+          </div>
+          <p class="help" style="margin-top:4px">Up to 3 photos of designs you like.</p>
         </div>
-        <p class="help" style="margin-top:0">Up to 3 photos of designs you like.</p>
       </div>
 
       <div class="q" data-q="occasion" role="group" aria-labelledby="oc-l">
@@ -299,6 +325,7 @@
 
       <!-- The seller's own questions (up to 5), drawn from the link's copy of them. -->
       <div class="custom-fields" data-custom-fields></div>
+      </div>
     </fieldset>
 
     <!-- Step 3: check and send -->
@@ -478,6 +505,15 @@
 
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    // The business's own form: step 2 from its definition.
+    D = F.definition && Array.isArray(F.definition.fields) && F.definition.fields.some(function (f) { return f.type === "products"; }) ? F.definition : null;
+    if (own()) {
+      renderOwn();
+      if (D.title) $('[data-l="step2"]').textContent = D.title;
+      restoreItems(saved && saved.items);
+      renderItems();
+    }
+    $("[data-preview-note]").hidden = F.kind !== "preview";
     // Answers saved by the older page kept a far date as "other" + date_other.
     if (saved && saved.v && saved.v.date === "other") saved.v.date = saved.v.date_other || "";
     fill(saved ? saved.v : fromPrefill(pre));
@@ -529,6 +565,279 @@
   }
   function customText(f, value) { return f.type === "yes_no" ? (value === "yes" ? "Yes" : "No") : value; }
 
+  /* ---------- the business's own form (docs/custom-form-phase-2-spec.md) ----------
+     Step 2 drawn from F.definition: the business's fields in their order. Same rules as
+     supabase/functions/_shared/form/definition.ts; form-submit checks everything again.
+     The diet questions and the photo picker are the fixed form's own elements, moved here. */
+  var D = null;          // F.definition; null: the fixed step 2 (older links)
+  var items = [];        // the product list's item cards: { product: null | "__other" | id, other, choices, qty, notes }
+  var MAX_ITEMS = 10, OTHER = "__other";
+  function own() { return !!D; }
+  function productsField() { return D ? D.fields.filter(function (f) { return f.type === "products"; })[0] || null : null; }
+  function dietField() { return D ? D.fields.filter(function (f) { return f.type === "diet"; })[0] || null : null; }
+  function productById(id) {
+    var pf = productsField();
+    return pf ? pf.products.filter(function (p) { return p.id === id; })[0] || null : null;
+  }
+  function blankItem() {
+    var pf = productsField();
+    return { product: pf && !pf.products.length ? OTHER : null, other: "", choices: {}, qty: 1, notes: "" };
+  }
+  function fieldOpt(f) { return f.required ? "" : ' <span class="opt">(optional)</span>'; }
+
+  function renderOwn() {
+    var html = D.intro ? '<p class="help intro">' + esc(D.intro) + "</p>" : "";
+    D.fields.forEach(function (f) {
+      var q = "field_" + esc(f.id), name = "fld_" + esc(f.id), id = "fld-" + esc(f.id), opt = fieldOpt(f);
+      var help = f.help ? '<p class="help">' + esc(f.help) + "</p>" : "";
+      if (f.type === "products") {
+        html += '<div class="q" data-q="' + q + '" role="group" aria-labelledby="' + q + '-l"><span class="qlabel" id="' + q + '-l">' + esc(f.label) + opt + "</span>" + help +
+          '<div class="items" data-items></div><button type="button" class="add-item" data-item-add>+ Add another item</button></div>';
+        return;
+      }
+      if (f.type === "diet") { html += '<div class="own-diet" data-slot="diet"></div>'; return; }
+      if (f.type === "photos") {
+        html += '<div class="q" data-q="' + q + '"><span class="qlabel">' + esc(f.label) + opt + "</span>" + help + '<div data-slot="photos"></div></div>';
+        return;
+      }
+      var label = '<label for="' + id + '">' + esc(f.label) + opt + "</label>";
+      var chipsOf = function (type, opts, multi) {
+        return '<div class="q" data-q="' + q + '" role="group" aria-labelledby="' + q + '-l"><span class="qlabel" id="' + q + '-l">' + esc(f.label) + opt +
+          (multi ? ' <span class="opt">· pick any</span>' : "") + "</span>" + help + '<div class="chips">' + opts.map(function (o) {
+            return '<label class="chip"><input type="' + type + '" name="' + name + '" value="' + esc(o[0]) + '"' + (multi ? " data-multi" : "") + "><span>" + esc(o[1]) + "</span></label>";
+          }).join("") + "</div></div>";
+      };
+      if (f.type === "textarea") html += '<div class="q" data-q="' + q + '">' + label + help + '<textarea id="' + id + '" name="' + name + '" maxlength="300"></textarea></div>';
+      else if (f.type === "number") html += '<div class="q" data-q="' + q + '">' + label + help + '<input type="number" inputmode="decimal" id="' + id + '" name="' + name + '"></div>';
+      else if (f.type === "message") html += '<div class="q" data-q="' + q + '">' + label + help + '<input type="text" id="' + id + '" name="' + name + '" maxlength="200"><p class="help">We\'ll write exactly what you type here.</p></div>';
+      else if (f.type === "yes_no") html += chipsOf("radio", [["yes", "Yes"], ["no", "No"]], false);
+      else if (f.type === "checkboxes") html += chipsOf("checkbox", f.options.map(function (o) { return [o, o]; }), true);
+      else if (f.type === "select" && f.options.length <= 6) html += chipsOf("radio", f.options.map(function (o) { return [o, o]; }), false);
+      else if (f.type === "select") html += '<div class="q" data-q="' + q + '">' + label + help + '<select id="' + id + '" name="' + name + '"><option value="">Choose…</option>' +
+        f.options.map(function (o) { return '<option value="' + esc(o) + '">' + esc(o) + "</option>"; }).join("") + "</select></div>";
+      else html += '<div class="q" data-q="' + q + '">' + label + help + '<input type="text" id="' + id + '" name="' + name + '" maxlength="120"></div>';
+    });
+    var box = $("[data-own2]");
+    box.innerHTML = html;
+    // Diet: the fixed form's questions, moved into place. Food businesses always have this field.
+    var dietSlot = $('[data-slot="diet"]', box);
+    if (dietSlot) {
+      ["[data-egg-q]", "[data-flags-q]", "[data-allergy-q]"].forEach(function (sel) { dietSlot.appendChild($(sel)); });
+      $("[data-allergy-q]").hidden = false; // asked whenever the form has a diet field
+    }
+    var photoSlot = $('[data-slot="photos"]', box);
+    if (photoSlot) photoSlot.appendChild($("[data-photo-picker]"));
+    box.hidden = false;
+    $("[data-fixed2]").hidden = true;
+  }
+
+  function renderItems(focusIndex) {
+    var pf = productsField(), box = $("[data-items]");
+    if (!pf || !box) return;
+    var many = pf.products.length > 8;
+    var choices = pf.products.map(function (p) { return [p.id, p.name]; });
+    if (pf.allow_other && pf.products.length) choices.push([OTHER, "Something else"]);
+    box.innerHTML = items.map(function (it, i) {
+      var h = '<div class="item" data-item="' + i + '">';
+      if (items.length > 1) h += '<div class="item-head"><span>Item ' + (i + 1) + '</span><button type="button" class="link" data-item-rm aria-label="Remove item ' + (i + 1) + '">Remove</button></div>';
+      if (pf.products.length) {
+        if (many) {
+          h += '<select data-item-product aria-label="What would you like?"><option value="">Choose…</option>' + choices.map(function (c) {
+            return '<option value="' + esc(c[0]) + '"' + (it.product === c[0] ? " selected" : "") + ">" + esc(c[1]) + "</option>";
+          }).join("") + "</select>";
+        } else {
+          h += '<div class="chips">' + choices.map(function (c) {
+            return '<label class="chip"><input type="radio" name="it_' + i + '_p" value="' + esc(c[0]) + '" data-item-product' + (it.product === c[0] ? " checked" : "") + "><span>" + esc(c[1]) + "</span></label>";
+          }).join("") + "</div>";
+        }
+      }
+      if (it.product === OTHER) {
+        h += '<input type="text" maxlength="120" data-item-other value="' + esc(it.other) + '" aria-label="What would you like?" placeholder="' +
+          (pf.products.length ? "Tell us what you'd like" : "What would you like?") + '">';
+      }
+      var p = productById(it.product);
+      if (p) p.groups.forEach(function (g) {
+        var sel = it.choices[g.id], multi = g.pick === "any";
+        h += '<div class="grp" role="group" aria-label="' + esc(g.label) + '"><span class="glabel">' + esc(g.label) + (g.required ? "" : ' <span class="opt">(optional)</span>') +
+          (multi ? ' <span class="opt">· pick any</span>' : "") + '</span><div class="chips">' + g.options.map(function (o) {
+            var on = multi ? (sel || []).indexOf(o.id) >= 0 : sel === o.id;
+            return '<label class="chip"><input type="' + (multi ? "checkbox" : "radio") + '" name="it_' + i + "_g_" + esc(g.id) + '" value="' + esc(o.id) + '" data-item-group="' + esc(g.id) + '"' +
+              (on ? " checked" : "") + "><span>" + esc(o.name) + "</span></label>";
+          }).join("") + "</div></div>";
+      });
+      if (it.product) {
+        h += '<div class="qty"><button type="button" data-qty-step="-1" aria-label="One less">−</button><input type="number" min="1" max="999" inputmode="numeric" data-item-qty value="' + it.qty + '" aria-label="How many"><button type="button" data-qty-step="1" aria-label="One more">+</button><span>How many</span></div>' +
+          '<input type="text" maxlength="120" data-item-notes value="' + esc(it.notes) + '" aria-label="Notes for this item" placeholder="Notes for this item (optional)">';
+      }
+      return h + "</div>";
+    }).join("");
+    $("[data-item-add]").hidden = items.length >= MAX_ITEMS;
+    if (focusIndex != null) {
+      var card = $('[data-item="' + focusIndex + '"]', box), first = card && $("input, select", card);
+      if (first) first.focus();
+    }
+  }
+
+  /* Items the customer actually filled in (an untouched card is not an item). */
+  function filledItems() {
+    return items.filter(function (it) { return it.product === OTHER ? !!it.other.trim() : !!it.product; });
+  }
+  function itemChoices(it) {
+    var p = productById(it.product), out = {};
+    if (!p) return out;
+    p.groups.forEach(function (g) {
+      var v = it.choices[g.id];
+      if (g.pick === "any") { v = (v || []).filter(function (id) { return g.options.some(function (o) { return o.id === id; }); }); if (v.length) out[g.id] = v; }
+      else if (v && g.options.some(function (o) { return o.id === v; })) out[g.id] = v;
+    });
+    return out;
+  }
+  function itemText(it) {
+    var p = productById(it.product), name = p ? p.name : it.other.trim(), picked = [];
+    if (p) p.groups.forEach(function (g) {
+      var v = itemChoices(it)[g.id];
+      if (!v) return;
+      var names = (g.pick === "any" ? v : [v]).map(function (id) { return g.options.filter(function (o) { return o.id === id; })[0].name; });
+      picked.push(names.join(" + "));
+    });
+    return (it.qty > 1 ? it.qty + " × " : "") + name + (picked.length ? " (" + picked.join(", ") + ")" : "") + (it.notes.trim() ? ", " + it.notes.trim() : "");
+  }
+
+  function ownProblems(v) {
+    var p = [], flags = F.flags || [];
+    D.fields.forEach(function (f) {
+      var q = "field_" + f.id, val = v["fld_" + f.id];
+      if (f.type === "products") {
+        var msg = null;
+        items.forEach(function (it, i) {
+          if (msg) return;
+          var n = items.length > 1 ? "Item " + (i + 1) + ": " : "";
+          var empty = it.product === OTHER ? !it.other.trim() : !it.product;
+          if (empty) {
+            if (items.length > 1 || f.required) msg = n + (productsField().products.length ? "please pick what you'd like" + (items.length > 1 ? ", or remove it." : ".") : "please tell us what you'd like.");
+            return;
+          }
+          var pr = productById(it.product), ch = itemChoices(it);
+          if (pr) pr.groups.forEach(function (g) { if (!msg && g.required && !ch[g.id]) msg = n + "please pick " + g.label.toLowerCase() + "."; });
+          if (!msg && !(it.qty >= 1 && it.qty <= 999 && Math.floor(it.qty) === it.qty)) msg = n + "how many?";
+        });
+        if (msg) p.push([q, msg.charAt(0).toUpperCase() + msg.slice(1)]);
+      } else if (f.type === "diet") {
+        if (f.required && flags.indexOf("eggless") >= 0 && !v.egg) p.push(["egg", "Please tell us: egg or eggless?"]);
+        if (f.required && !v.allergy) p.push(["allergy", "Please tell us about allergies, even if there are none."]);
+        else if (v.allergy === "yes" && !v.allergy_detail) p.push(["allergy", "Which allergies?"]);
+      } else if (f.type === "photos") {
+        if (f.required && !photos.length) p.push([q, "Please add at least one photo."]);
+      } else if (f.type === "checkboxes") {
+        if (f.required && !(val || []).length) p.push([q, "Please pick at least one."]);
+      } else if (!val) {
+        if (f.required) p.push([q, "Please answer this."]);
+      } else if (f.type === "number" && (!isFinite(Number(val)) || val.length > 20)) {
+        p.push([q, "Please enter a number."]);
+      }
+    });
+    return p;
+  }
+
+  /* What form-submit expects in answers.fields (see the spec, "Progress"). */
+  function ownFields(v) {
+    var out = {};
+    D.fields.forEach(function (f) {
+      if (f.type === "products") {
+        out[f.id] = filledItems().map(function (it) {
+          var o = { product: it.product === OTHER ? null : it.product, qty: it.qty };
+          if (it.product === OTHER) o.other = it.other.trim(); else o.choices = itemChoices(it);
+          if (it.notes.trim()) o.notes = it.notes.trim();
+          return o;
+        });
+      } else if (f.type === "diet") {
+        out[f.id] = { egg: v.egg || null, flags: v.flag || [], allergy: v.allergy || null, allergy_detail: v.allergy === "yes" ? v.allergy_detail || null : null };
+      } else if (f.type === "checkboxes") {
+        out[f.id] = v["fld_" + f.id] || [];
+      } else if (f.type !== "photos") {
+        out[f.id] = v["fld_" + f.id] || "";
+      }
+    });
+    return out;
+  }
+
+  /* Step 2 for the review and the WhatsApp copy: [label, text, html?]. */
+  function ownRows(a) {
+    var rows = [], flags = F.flags || [];
+    D.fields.forEach(function (f) {
+      var val = a.fields[f.id];
+      if (f.type === "products") {
+        var list = filledItems();
+        list.forEach(function (it, i) { rows.push([list.length > 1 ? "Item " + (i + 1) : "Order", itemText(it)]); });
+      } else if (f.type === "diet") {
+        if (flags.length) { var dl = dietLine({ egg: val.egg, flags: val.flags }); rows.push(["Diet", dl || "No special needs", dl ? '<span class="tag tag-diet">' + esc(dl) + "</span>" : null]); }
+        rows.push(["Allergies", val.allergy === "yes" ? val.allergy_detail : "None", val.allergy === "yes" ? '<span class="tag tag-red">' + esc(val.allergy_detail) + "</span>" : null]);
+      } else if (f.type === "photos") {
+        if (photos.length) rows.push([f.label, photos.length + " photo" + (photos.length > 1 ? "s" : "")]);
+      } else if (f.type === "message") {
+        if (val) rows.push([f.label, "“" + val + "”"]);
+      } else if (val && val.length) {
+        rows.push([f.label, Array.isArray(val) ? val.join(", ") : f.type === "yes_no" ? (val === "yes" ? "Yes" : "No") : val]);
+      }
+    });
+    return rows;
+  }
+
+  function restoreItems(saved) {
+    var pf = productsField();
+    items = (Array.isArray(saved) ? saved : []).slice(0, MAX_ITEMS).map(function (it) {
+      if (!it || typeof it !== "object") return null;
+      var product = it.product === OTHER ? (pf.allow_other || !pf.products.length ? OTHER : null) : productById(it.product) ? it.product : null;
+      var qty = Math.floor(Number(it.qty)) || 1;
+      return { product: product, other: String(it.other || ""), choices: it.choices && typeof it.choices === "object" ? it.choices : {}, qty: Math.min(999, Math.max(1, qty)), notes: String(it.notes || "") };
+    }).filter(Boolean);
+    if (!items.length) items = [blankItem()];
+  }
+
+  $("[data-own2]").addEventListener("change", function (e) {
+    var card = e.target.closest("[data-item]");
+    if (!card) return;
+    var it = items[Number(card.getAttribute("data-item"))];
+    if (e.target.hasAttribute("data-item-product")) {
+      it.product = e.target.value || null;
+      it.choices = {};
+      renderItems();
+      var again = $('[data-item="' + items.indexOf(it) + '"] [data-item-other]');
+      if (again) again.focus();
+    } else if (e.target.hasAttribute("data-item-group")) {
+      var gid = e.target.getAttribute("data-item-group");
+      it.choices[gid] = e.target.type === "checkbox"
+        ? $$('[data-item-group="' + gid + '"]', card).filter(function (x) { return x.checked; }).map(function (x) { return x.value; })
+        : e.target.value;
+    }
+    save();
+  });
+  $("[data-own2]").addEventListener("input", function (e) {
+    var card = e.target.closest("[data-item]");
+    if (!card) return;
+    var it = items[Number(card.getAttribute("data-item"))];
+    if (e.target.hasAttribute("data-item-other")) it.other = e.target.value;
+    if (e.target.hasAttribute("data-item-notes")) it.notes = e.target.value;
+    if (e.target.hasAttribute("data-item-qty")) it.qty = Math.floor(Number(e.target.value)) || 0;
+    save();
+  });
+  $("[data-own2]").addEventListener("click", function (e) {
+    if (e.target.closest("[data-item-add]")) {
+      if (items.length < MAX_ITEMS) { items.push(blankItem()); renderItems(items.length - 1); save(); }
+      return;
+    }
+    var card = e.target.closest("[data-item]");
+    if (!card) return;
+    var i = Number(card.getAttribute("data-item"));
+    if (e.target.closest("[data-item-rm]")) { items.splice(i, 1); if (!items.length) items.push(blankItem()); renderItems(); save(); return; }
+    var stepBtn = e.target.closest("[data-qty-step]");
+    if (stepBtn) {
+      items[i].qty = Math.min(999, Math.max(1, (items[i].qty || 1) + Number(stepBtn.getAttribute("data-qty-step"))));
+      $("[data-item-qty]", card).value = items[i].qty;
+      save();
+    }
+  });
+
   function fromPrefill(pre) {
     var v = {};
     if (pre.name) v.name = pre.name;
@@ -552,22 +861,24 @@
   function values() {
     var o = { flag: [] };
     $$("input, textarea, select", form).forEach(function (el) {
-      if (!el.name || el.type === "file" || el.name === "website") return;
+      if (!el.name || el.type === "file" || el.name === "website" || /^it_/.test(el.name)) return;
       if (el.type === "radio") { if (el.checked) o[el.name] = el.value; }
+      else if (el.type === "checkbox" && el.hasAttribute("data-multi")) { o[el.name] = o[el.name] || []; if (el.checked) o[el.name].push(el.value); }
       else if (el.type === "checkbox") { if (el.name === "flag") { if (el.checked) o.flag.push(el.value); } else o[el.name] = el.checked ? "yes" : ""; }
       else o[el.name] = el.value.trim();
     });
     return o;
   }
   function fill(o) {
-    $$("input, textarea", form).forEach(function (el) {
-      if (!el.name || el.type === "file" || el.name === "website") return;
+    $$("input, textarea, select", form).forEach(function (el) {
+      if (!el.name || el.type === "file" || el.name === "website" || /^it_/.test(el.name)) return;
       if (el.type === "radio") el.checked = o[el.name] === el.value;
+      else if (el.type === "checkbox" && el.hasAttribute("data-multi")) el.checked = (o[el.name] || []).indexOf(el.value) >= 0;
       else if (el.type === "checkbox") el.checked = el.name === "flag" ? (o.flag || []).indexOf(el.value) >= 0 : o[el.name] === "yes";
       else if (o[el.name] != null) el.value = o[el.name];
     });
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ v: values(), step: step })); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ v: values(), step: step, items: own() ? items : undefined })); } catch (e) {} }
 
   function sync() {
     var v = values();
@@ -585,9 +896,11 @@
     step = n;
     $$(".step").forEach(function (s) { s.hidden = Number(s.getAttribute("data-step")) !== n; });
     $$("[data-progress] span").forEach(function (s, i) { s.classList.toggle("on", i < n); });
-    $("[data-step-label]").textContent = "Step " + n + " of 3 · " + (n === 2 ? L.step2 : LABELS[n - 1]);
+    $("[data-step-label]").textContent = "Step " + n + " of 3 · " + (n === 2 ? (own() && D.title ? D.title : L.step2) : LABELS[n - 1]);
     $("[data-back]").hidden = n === 1;
-    $("[data-next]").textContent = n === 3 ? "Send to " + F.business_name : "Next";
+    var preview = F.kind === "preview";
+    $("[data-next]").textContent = n === 3 ? (preview ? "Preview: can't be sent" : "Send to " + F.business_name) : "Next";
+    $("[data-next]").disabled = n === 3 && preview;
     if (n === 3) renderReview();
     save();
     if (focus) {
@@ -611,6 +924,8 @@
   }
   function chosenDate(v) { return v.date; }
   function problems(n) {
+    // A preview is for the business to click through its own form: nothing is required.
+    if (F.kind === "preview") return [];
     var v = values(), p = [], flags = F.flags || [];
     if (n === 1) {
       if (!v.name) p.push(["name", "Please add your name."]);
@@ -621,6 +936,7 @@
       if (!v.fulfilment) p.push(["fulfilment", "Pickup or delivery?"]);
       else if (v.fulfilment === "delivery" && !v.address) p.push(["fulfilment", "Please add the delivery address."]);
     }
+    if (n === 2 && own()) return ownProblems(v);
     if (n === 2) {
       if (!v.item) p.push(["item", "Please tell us what you'd like."]);
       if (L.sizes && v.size === "other" && !v.size_text) p.push(["size", "Which size?"]);
@@ -653,7 +969,7 @@
     var first = $('[data-q="' + p[0][0] + '"]');
     if (first) {
       first.scrollIntoView({ behavior: "smooth", block: "center" });
-      var input = $("input:not([type=hidden]), textarea", first);
+      var input = $("input:not([type=hidden]), textarea, select", first);
       if (input) input.focus({ preventScroll: true });
     }
   }
@@ -662,6 +978,16 @@
   function sizeOf(v) { return L.sizes ? (v.size === "other" ? v.size_text : v.size || "") : v.size_text || ""; }
   function answers() {
     var v = values();
+    if (own()) {
+      return {
+        name: v.name, phone: v.phone, date: chosenDate(v),
+        part_of_day: v.time ? null : v.tod || null, time: v.time || null,
+        fulfilment: v.fulfilment, address: v.fulfilment === "delivery" ? v.address : null, landmark: v.fulfilment === "delivery" ? v.landmark || null : null,
+        notes: v.notes || null,
+        confirmed: v.confirmed === "yes",
+        fields: ownFields(v)
+      };
+    }
     var customAnswers = {};
     customFields().forEach(function (f) {
       customAnswers[f.id] = String(v["custom_" + f.id] || "").trim();
@@ -695,9 +1021,12 @@
       [1, "Name", esc(a.name)],
       [1, "WhatsApp", esc(a.phone)],
       [1, "When", esc(when(a))],
-      [1, a.fulfilment === "delivery" ? "Delivery to" : "Pickup", a.fulfilment === "delivery" ? esc(a.address + (a.landmark ? " (near " + a.landmark + ")" : "")) : "From " + esc(F.business_name)],
-      [2, "Order", esc(orderLine(a))]
+      [1, a.fulfilment === "delivery" ? "Delivery to" : "Pickup", a.fulfilment === "delivery" ? esc(a.address + (a.landmark ? " (near " + a.landmark + ")" : "")) : "From " + esc(F.business_name)]
     ];
+    if (own()) {
+      ownRows(a).forEach(function (r) { rows.push([2, r[0], r[2] || esc(r[1])]); });
+    } else {
+    rows.push([2, "Order", esc(orderLine(a))]);
     if (flags.length) {
       var dl = dietLine(a);
       rows.push([2, "Diet", dl ? '<span class="tag tag-diet">' + esc(dl) + "</span>" : "No special needs"]);
@@ -711,14 +1040,19 @@
       var value = a.custom_answers && a.custom_answers[f.id];
       if (value) rows.push([2, f.label, esc(customText(f, value))]);
     });
+    }
     $("[data-review]").innerHTML = rows.map(function (r) {
       return "<div><dt>" + esc(r[1]) + "</dt><dd>" + r[2] + '</dd><button type="button" data-edit="' + r[0] + '" aria-label="Change ' + esc(r[1]) + '">Change</button></div>';
     }).join("");
   }
   function copyText(a, ref, at) {
     var lines = ["*Order for " + F.business_name + "* (" + ref + ")", "Name: " + a.name, "When: " + when(a),
-      a.fulfilment === "delivery" ? "Delivery to: " + a.address + (a.landmark ? " (near " + a.landmark + ")" : "") : "Pickup",
-      "Order: " + orderLine(a)];
+      a.fulfilment === "delivery" ? "Delivery to: " + a.address + (a.landmark ? " (near " + a.landmark + ")" : "") : "Pickup"];
+    if (own()) {
+      ownRows(a).forEach(function (r) { lines.push(r[0] + ": " + r[1]); });
+      if (a.notes) lines.push("Notes: " + a.notes);
+    } else {
+    lines.push("Order: " + orderLine(a));
     if ((F.flags || []).length) {
       lines.push("Diet: " + (dietLine(a) || "No special needs"));
       lines.push("Allergies: " + (a.allergy === "yes" ? a.allergy_detail : "None"));
@@ -730,6 +1064,7 @@
       var value = a.custom_answers && a.custom_answers[f.id];
       if (value) lines.push(f.label + ": " + customText(f, value));
     });
+    }
     if (F.prefill && F.prefill.total_minor != null) lines.push("Agreed price: " + money(F.prefill.total_minor));
     lines.push("", "I've checked these details. Sent " + at + " with Readybird.");
     return lines.join("\n");
@@ -777,6 +1112,7 @@
   /* ---------- send ---------- */
   var FIELD_STEP = { name: 1, phone: 1, date: 1, time: 1, fulfilment: 1, address: 1, item: 2, egg: 2, allergy: 2, confirmed: 3 };
   function send() {
+    if (F.kind === "preview") return;
     var a = answers();
     var btn = $("[data-next]");
     btn.disabled = true; btn.textContent = "Sending…";
@@ -787,10 +1123,13 @@
         var err = r.body && r.body.error;
         if (err === "invalid" && r.body.fields && r.body.fields.length) {
           var f = r.body.fields[0];
-          go(FIELD_STEP[f] || (/^custom_/.test(f) ? 2 : 1), true);
-          showErrors([[f === "address" ? "fulfilment" : f, "Please check this answer."]]);
+          go(FIELD_STEP[f] || (/^(custom|field)_/.test(f) ? 2 : 1), true);
+          // The diet field's questions keep their own names (egg, allergy).
+          var dq = own() && dietField() && f === "field_" + dietField().id ? "allergy" : f;
+          showErrors([[f === "address" ? "fulfilment" : dq, "Please check this answer."]]);
           return;
         }
+        if (err === "preview") return showErrors([["confirmed", "This is a preview: it can't be sent."]]);
         if (err === "used") return problem("Already sent", "This form was already sent to " + F.business_name + ". Message them on WhatsApp if something needs changing.");
         if (err === "expired") return problem("This link has expired", "Ask " + F.business_name + " to send you a new one.");
         if (err === "bad_photo" || err === "too_large") { showErrors([["look", "One of the photos could not be sent. Remove it and try again."]]); return; }
